@@ -1,0 +1,21 @@
+{% extends "accounts/_base.html" %}
+{% block title %}سطل زباله اسناد{% endblock %}
+{% block content %}
+  <h1>سطل زبالهٔ اسناد</h1>
+  <p class="intro">بازیابی عادی تا ۳۰ روز از زمان انتقال به سطل ممکن است. پس از آن حذف خودکار انجام نمی‌شود.</p>
+  <section class="archive-grid" aria-label="اسناد سطل زباله">
+  {% for entry in entries %}
+    <article class="archive-card">
+      <h2>{{ entry.document.original_name }}</h2>
+      <p class="muted">{{ entry.document.case.title }} · {{ entry.trashed_at }}</p>
+      <div class="archive-actions">
+        <form method="post" action="{% url 'archive_panel:document_restore' entry.document_id %}">
+          {% csrf_token %}<button type="submit">بازیابی</button>
+        </form>
+      </div>
+    </article>
+  {% empty %}
+    <p class="archive-empty">سند حذف‌شده‌ای برای بازیابی وجود ندارد.</p>
+  {% endfor %}
+  </section>
+{% endblock %}

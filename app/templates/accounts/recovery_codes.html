@@ -1,0 +1,10 @@
+{% extends "accounts/_base.html" %}
+{% block title %}کدهای بازیابی تازه{% endblock %}
+{% block content %}
+  <h1>کدهای بازیابی تازه</h1>
+  <p class="intro">کدهای قبلی نامعتبر شدند. این کدها را اکنون در محل امنی نگه دارید؛ دوباره نمایش داده نمی‌شوند.</p>
+  <ol class="recovery-codes">
+    {% for code in recovery_codes %}<li>{{ code }}</li>{% endfor %}
+  </ol>
+  <div class="actions"><a class="button" href="{% url 'security_settings' %}">بازگشت به تنظیمات امنیت</a></div>
+{% endblock %}

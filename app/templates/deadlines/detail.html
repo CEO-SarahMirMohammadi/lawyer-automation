@@ -1,0 +1,31 @@
+{% extends "accounts/_base.html" %}
+{% load deadline_dates %}
+{% block title %}{{ deadline.title }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'deadlines_panel:deadline_list' %}">بازگشت به مهلت‌ها</a></p>
+  <h1>{{ deadline.title }}</h1>
+  <dl class="archive-facts">
+    <dt>پرونده</dt><dd><a href="{% url 'cases_panel:case_detail' deadline.case_id %}">{{ deadline.case.title }}</a></dd>
+    <dt>توضیحات</dt><dd>{{ deadline.description|default:"—"|linebreaksbr }}</dd>
+    <dt>سررسید</dt><dd>{{ deadline.due_at|jalali_datetime }}</dd>
+    <dt>وضعیت</dt><dd>{{ deadline.get_status_display }}</dd>
+    <dt>اولویت</dt><dd>{{ deadline.get_priority_display }}</dd>
+    <dt>ایجادشده</dt><dd>{{ deadline.created_at|jalali_datetime }}</dd>
+    <dt>آخرین ویرایش</dt><dd>{{ deadline.updated_at|jalali_datetime }}</dd>
+  </dl>
+  <div class="actions">
+    <a class="button" href="{% url 'deadlines_panel:deadline_edit' deadline.pk %}">ویرایش</a>
+  </div>
+  <h2>تغییر وضعیت</h2>
+  <form method="post" action="{% url 'deadlines_panel:deadline_status' deadline.pk %}">
+    {% csrf_token %}
+    <div class="field">{{ status_form.status.label_tag }}{{ status_form.status }}</div>
+    <div class="actions"><button type="submit">ذخیرهٔ وضعیت</button></div>
+  </form>
+  <h2>حذف منطقی</h2>
+  <p class="muted">رکورد و سابقهٔ ممیزی پاک نمی‌شوند.</p>
+  <form method="post" action="{% url 'deadlines_panel:deadline_delete' deadline.pk %}">
+    {% csrf_token %}
+    <button class="secondary" type="submit">انتقال به حذف منطقی</button>
+  </form>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "accounts/_base.html" %}
+{% block title %}ورود وکیل{% endblock %}
+{% block content %}
+  <h1>ورود وکیل</h1>
+  {% if factor_required %}
+    <p class="intro">برای تکمیل ورود، کد برنامهٔ تأیید هویت یا یکی از کدهای بازیابی را وارد کنید.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="field">
+        {{ factor_form.token.label_tag }}
+        {{ factor_form.token }}
+        {{ factor_form.token.errors }}
+      </div>
+      {{ factor_form.non_field_errors }}
+      <div class="actions"><button type="submit">تأیید هویت</button></div>
+    </form>
+  {% else %}
+    <p class="intro">ورود وکیل با گذرواژه و تأیید دومرحله‌ای انجام می‌شود.</p>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="next" value="{{ request.GET.next }}">
+      <div class="field">
+        {{ password_form.mobile.label_tag }}
+        {{ password_form.mobile }}
+        {{ password_form.mobile.errors }}
+      </div>
+      <div class="field">
+        {{ password_form.password.label_tag }}
+        {{ password_form.password }}
+        {{ password_form.password.errors }}
+      </div>
+      {{ password_form.non_field_errors }}
+      <div class="actions"><button type="submit">ادامه</button></div>
+    </form>
+  {% endif %}
+{% endblock %}

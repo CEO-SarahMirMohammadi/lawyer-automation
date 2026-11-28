@@ -1,0 +1,55 @@
+{% extends "accounts/_base.html" %}
+{% block title %}ورود موکل{% endblock %}
+{% block content %}
+  <h1>ورود موکل</h1>
+  <p class="intro">برای ورود یا ساخت حساب، شماره موبایل را تأیید کنید و نام خود را وارد کنید. ایمیل تماس اختیاری است؛ اطلاعات حساب‌های قبلی تغییر نمی‌کند.</p>
+  {% if pending_mobile %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="verify_otp">
+      <div class="field">
+        {{ verify_form.code.label_tag }}
+        {{ verify_form.code }}
+        {{ verify_form.code.errors }}
+      </div>
+      <div class="field">
+        {{ verify_form.full_name.label_tag }}
+        {{ verify_form.full_name }}
+        {{ verify_form.full_name.errors }}
+      </div>
+      <div class="field">
+        {{ verify_form.contact_email.label_tag }}
+        {{ verify_form.contact_email }}
+        {{ verify_form.contact_email.errors }}
+      </div>
+      {{ verify_form.non_field_errors }}
+      {% if debug_otp %}
+        <p class="muted">کد توسعه (فقط در حالت DEBUG): <strong class="secret">{{ debug_otp }}</strong></p>
+      {% endif %}
+      <div class="actions">
+        <button type="submit">تأیید و ورود</button>
+      </div>
+    </form>
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="request_otp">
+      <input type="hidden" name="next" value="{{ next }}">
+      <input type="hidden" name="mobile" value="{{ pending_mobile }}">
+      {{ request_form.non_field_errors }}
+      <div class="actions"><button class="secondary" type="submit">ارسال دوبارهٔ کد</button></div>
+    </form>
+  {% else %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="request_otp">
+      <input type="hidden" name="next" value="{{ request.GET.next }}">
+      <div class="field">
+        {{ request_form.mobile.label_tag }}
+        {{ request_form.mobile }}
+        {{ request_form.mobile.errors }}
+      </div>
+      {{ request_form.non_field_errors }}
+      <div class="actions"><button type="submit">دریافت کد ورود</button></div>
+    </form>
+  {% endif %}
+{% endblock %}

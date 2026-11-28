@@ -1,0 +1,45 @@
+{% extends "accounts/_base.html" %}
+{% block title %}اسناد پرونده{% endblock %}
+{% block content %}
+  <p><a href="{% url 'cases_panel:case_detail' case.pk %}">بازگشت به پرونده</a></p>
+  <h1>اسناد پرونده: {{ case.title }}</h1>
+  <p class="muted">PDF، JPEG، PNG و DOCX تا سقف 100 MiB پذیرفته می‌شوند. بررسی ساختاری سبک است و سلامت کامل محتوای فایل را تضمین نمی‌کند.</p>
+  <form method="post" enctype="multipart/form-data" action="{% url 'archive_panel:document_upload' case.pk %}">
+    {% csrf_token %}
+    <label for="archive-file">افزودن سند</label>
+    <input id="archive-file" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.docx" required>
+    <button type="submit">بارگذاری و رمزگذاری</button>
+  </form>
+  <section class="archive-grid" aria-label="اسناد پرونده">
+  {% for document in documents %}
+    <article class="archive-card">
+      <h2><a href="{% url 'archive_panel:document_detail' document.pk %}">{{ document.original_name }}</a></h2>
+      <p>سطح دسترسی: {{ document.get_visibility_display }} · وضعیت: {{ document.get_status_display }}</p>
+      {% for version in document.versions.all %}
+        <p class="archive-meta muted">
+          نسخهٔ {{ version.version_number }} · {{ version.file_size }} بایت
+          {% if document.current_version_id == version.pk %} · نسخهٔ جاری{% endif %}
+        </p>
+      {% endfor %}
+      {% if document.status == "active" %}
+        <div class="archive-actions">
+          <form class="archive-inline-form" method="post" action="{% url 'archive_panel:document_visibility' document.pk %}">
+            {% csrf_token %}
+            <label for="visibility-{{ document.pk }}">تغییر مشاهده</label>
+            <select id="visibility-{{ document.pk }}" name="visibility">
+              <option value="lawyer_private" {% if document.visibility != "client_visible" %}selected{% endif %}>خصوصی وکیل</option>
+              <option value="client_visible" {% if document.visibility == "client_visible" %}selected{% endif %}>قابل مشاهده برای موکل</option>
+            </select>
+            <button type="submit">ذخیرهٔ سطح دسترسی</button>
+          </form>
+          <form method="post" action="{% url 'archive_panel:document_trash' document.pk %}">
+            {% csrf_token %}<button class="secondary" type="submit">انتقال به سطل</button>
+          </form>
+        </div>
+      {% endif %}
+    </article>
+  {% empty %}
+    <p class="archive-empty">سندی ثبت نشده است.</p>
+  {% endfor %}
+  </section>
+{% endblock %}

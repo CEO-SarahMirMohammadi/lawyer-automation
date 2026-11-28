@@ -1,0 +1,11 @@
+{% extends "accounts/_base.html" %}
+{% block title %}اطلاعات سند{% endblock %}
+{% block content %}
+  <h1>{{ document.original_name }}</h1>
+  <p class="muted">فقط نسخهٔ جاری و قابل مشاهده برای موکل قابل دریافت است.</p>
+  <div class="archive-actions">
+    <form method="post" action="{% url 'archive_client:client_document_download' document.pk %}">
+      {% csrf_token %}<button type="submit">دریافت سند</button>
+    </form>
+  </div>
+{% endblock %}

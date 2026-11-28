@@ -1,0 +1,31 @@
+{% extends "accounts/_base.html" %}
+{% load deadline_dates %}
+{% block title %}مهلت‌ها{% endblock %}
+{% block content %}
+  <h1>مهلت‌ها</h1>
+  <p class="intro">مهلت‌ها به‌صورت دستی توسط وکیل ثبت می‌شوند؛ هیچ مهلت قانونی به‌طور خودکار محاسبه نمی‌شود.</p>
+  <div class="actions">
+    <a class="button" href="{% url 'deadlines_panel:deadline_create' %}">ثبت مهلت</a>
+    <a class="button secondary" href="{% url 'deadlines_panel:dashboard' %}">داشبورد</a>
+  </div>
+  <form class="deadline-filters" method="get">
+    <div class="field">
+      {{ filter_form.status.label_tag }}
+      {{ filter_form.status }}
+      {{ filter_form.status.errors }}
+      {{ filter_form.case_id }}
+    </div>
+    <button type="submit">اعمال فیلتر</button>
+  </form>
+  <div class="deadline-list">
+    {% for deadline in deadlines %}
+      <article class="deadline-row{% if deadline.status == 'pending' and deadline.due_at < now %} deadline-overdue{% endif %}">
+        <h2><a href="{% url 'deadlines_panel:deadline_detail' deadline.pk %}">{{ deadline.title }}</a></h2>
+        <p>پرونده: <a href="{% url 'cases_panel:case_detail' deadline.case_id %}">{{ deadline.case.title }}</a></p>
+        <p>سررسید: {{ deadline.due_at|jalali_datetime }} · وضعیت: {{ deadline.get_status_display }} · اولویت: {{ deadline.get_priority_display }}</p>
+      </article>
+    {% empty %}
+      <p class="muted">مهلتی با این فیلتر پیدا نشد.</p>
+    {% endfor %}
+  </div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "accounts/_base.html" %}
+{% block title %}اسناد قابل مشاهده{% endblock %}
+{% block content %}
+  <h1>اسناد قابل مشاهده</h1>
+  <section class="archive-grid" aria-label="اسناد قابل مشاهده">
+  {% for document in documents %}
+    <article class="archive-card">
+      <h2><a href="{% url 'archive_client:client_document_detail' document.pk %}">{{ document.original_name }}</a></h2>
+      {% for version in document.versions.all %}
+        <p class="archive-meta muted">نسخهٔ {{ version.version_number }} · {{ version.file_size }} بایت</p>
+      {% endfor %}
+    </article>
+  {% empty %}
+    <p class="archive-empty">سندی برای نمایش وجود ندارد.</p>
+  {% endfor %}
+  </section>
+{% endblock %}

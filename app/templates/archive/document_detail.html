@@ -1,0 +1,46 @@
+{% extends "accounts/_base.html" %}
+{% block title %}اطلاعات سند{% endblock %}
+{% block content %}
+  <h1>{{ document.original_name }}</h1>
+  <p>پرونده: {{ document.case.title }}</p>
+  <p>سطح دسترسی: {{ document.get_visibility_display }} · وضعیت: {{ document.get_status_display }}</p>
+  {% if document.status == "active" %}
+    <form method="post" enctype="multipart/form-data" action="{% url 'archive_panel:document_version_upload' document.pk %}">
+      {% csrf_token %}
+      <label for="archive-version-file">افزودن نسخهٔ جدید</label>
+      <input id="archive-version-file" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.docx" required>
+      <button type="submit">بارگذاری نسخه</button>
+    </form>
+  {% endif %}
+  {% if document.current_version %}
+    <form method="post" action="{% url 'archive_panel:document_download' document.pk %}">
+      {% csrf_token %}<button type="submit">دریافت نسخهٔ جاری</button>
+    </form>
+  {% else %}
+    <p class="errors" role="status">نسخهٔ جاریِ قابل دریافت وجود ندارد.</p>
+  {% endif %}
+  <h2>تاریخچهٔ نسخه‌ها</h2>
+  <section class="archive-list" aria-label="تاریخچهٔ نسخه‌ها">
+  {% for version in versions %}
+    <article class="archive-card">
+      <h3>نسخهٔ {{ version.version_number }}</h3>
+      <dl class="archive-facts">
+        <dt>نام فایل</dt><dd>{{ version.original_name }}</dd>
+        <dt>اندازه</dt><dd>{{ version.file_size }} بایت</dd>
+      </dl>
+      {% if document.current_version_id == version.pk %}
+        <p class="muted">نسخهٔ جاری</p>
+      {% elif version.storage_state == "ready" %}
+        <div class="archive-actions">
+          <form method="post" action="{% url 'archive_panel:document_version_restore' document.pk version.pk %}">
+            {% csrf_token %}<button class="secondary" type="submit">بازیابی این نسخه</button>
+          </form>
+        </div>
+      {% endif %}
+    </article>
+  {% empty %}
+    <p class="archive-empty">نسخه‌ای ثبت نشده است.</p>
+  {% endfor %}
+  </section>
+  <a href="{% url 'archive_panel:case_documents' document.case_id %}">بازگشت به اسناد پرونده</a>
+{% endblock %}

@@ -1,0 +1,166 @@
+{% extends "accounts/_base.html" %}
+{% load deadline_dates %}
+{% block title %}داشبورد وکیل{% endblock %}
+{% block content %}
+  <h1>داشبورد وکیل</h1>
+  <p class="intro">نمای عملیاتی پرونده‌ها و مهلت‌های ثبت‌شده؛ تعیین مهلت با وکیل است.</p>
+  <div class="actions">
+    <a class="button" href="{% url 'deadlines_panel:deadline_create' %}">ثبت مهلت</a>
+    <a class="button secondary" href="{% url 'deadlines_panel:deadline_list' %}">همهٔ مهلت‌ها</a>
+  </div>
+
+  <section class="dashboard-grid" aria-label="خلاصهٔ پرونده‌ها و مهلت‌ها">
+    <article class="dashboard-stat"><span>پرونده‌های فعال</span><strong>{{ active_case_count }}</strong></article>
+    <article class="dashboard-stat"><span>پرونده‌های بایگانی‌شده</span><strong>{{ archived_case_count }}</strong></article>
+    <article class="dashboard-stat"><span>مهلت‌های امروز</span><strong>{{ today_deadline_count }}</strong></article>
+    <article class="dashboard-stat"><span>هفت روز آینده</span><strong>{{ upcoming_deadline_count }}</strong></article>
+    <article class="dashboard-stat"><span>مهلت‌های گذشته و انجام‌نشده</span><strong>{{ overdue_deadline_count }}</strong></article>
+    <article class="dashboard-stat"><span>مهلت‌های انجام‌شده</span><strong>{{ completed_deadline_count }}</strong></article>
+  </section>
+
+  <div class="dashboard-charts" aria-label="تحلیل مهلت‌ها">
+    <section class="dashboard-chart-card" aria-labelledby="weekly-chart-title">
+      <header class="dashboard-chart-heading">
+        <div>
+          <h2 id="weekly-chart-title">توزیع مهلت‌های باز</h2>
+          <p class="muted">امروز و هفت روز آینده · بر پایهٔ تاریخ محلی</p>
+        </div>
+        <span class="chart-total">{{ weekly_deadline_chart_total }}</span>
+      </header>
+      {% if weekly_deadline_chart_total %}
+        <div class="weekly-deadline-chart" role="list">
+          {% for point in weekly_deadline_chart %}
+            <div class="weekly-deadline-bar" role="listitem">
+              <span class="chart-date">
+                {% if point.is_today %}امروز{% else %}{{ point.date|jalali_date:"%m/%d" }}{% endif %}
+              </span>
+              <progress
+                class="chart-progress"
+                value="{{ point.count }}"
+                max="{{ weekly_deadline_chart_max }}"
+                aria-label="{% if point.is_today %}امروز{% else %}{{ point.date|jalali_date:'%m/%d' }}{% endif %}: {{ point.count }} مهلت"
+              ></progress>
+              <strong class="chart-value">{{ point.count }}</strong>
+            </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="muted chart-empty">برای امروز و هفت روز آینده مهلتِ در انتظار ثبت نشده است.</p>
+      {% endif %}
+    </section>
+
+    <section class="dashboard-chart-card" aria-labelledby="status-chart-title">
+      <header class="dashboard-chart-heading">
+        <div>
+          <h2 id="status-chart-title">وضعیت همهٔ مهلت‌ها</h2>
+          <p class="muted">شمارش مهلت‌های فعال و غیرحذف‌شده</p>
+        </div>
+        <span class="chart-total">{{ deadline_status_total }}</span>
+      </header>
+      <div class="deadline-status-content">
+        <div class="deadline-pie-visual">
+          <svg
+            class="deadline-status-pie"
+            viewBox="0 0 120 120"
+            role="img"
+            aria-labelledby="deadline-status-pie-title deadline-status-pie-description"
+          >
+            <title id="deadline-status-pie-title">نمودار وضعیت مهلت‌ها</title>
+            <desc id="deadline-status-pie-description">
+              {% for segment in deadline_status_chart %}{{ segment.label }}: {{ segment.count }}{% if not forloop.last %}، {% endif %}{% endfor %}
+            </desc>
+            <circle class="deadline-pie-track" cx="60" cy="60" r="40"></circle>
+            {% for segment in deadline_status_chart %}
+              <circle
+                class="deadline-pie-segment deadline-pie-segment--{{ segment.status }}"
+                cx="60"
+                cy="60"
+                r="40"
+                stroke-dasharray="{{ segment.dasharray }}"
+                stroke-dashoffset="{{ segment.dashoffset }}"
+                transform="rotate(-90 60 60)"
+              ></circle>
+            {% endfor %}
+          </svg>
+          <div class="deadline-pie-center" aria-hidden="true">
+            <strong>{{ deadline_status_total }}</strong>
+            <span>مهلت</span>
+          </div>
+        </div>
+        <ul class="deadline-chart-legend">
+          {% for segment in deadline_status_chart %}
+            <li>
+              <span class="legend-swatch legend-swatch--{{ segment.status }}" aria-hidden="true"></span>
+              <span class="legend-label">{{ segment.label }}</span>
+              <strong>{{ segment.count }}</strong>
+              <span class="legend-percent">{{ segment.percentage }}٪</span>
+            </li>
+          {% endfor %}
+        </ul>
+      </div>
+      {% if not deadline_status_total %}
+        <p class="muted chart-empty">هنوز مهلتی برای تحلیل وجود ندارد.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section aria-labelledby="overdue-title">
+    <h2 id="overdue-title">مهلت‌های عقب‌افتاده</h2>
+    <div class="deadline-list">
+      {% for deadline in overdue_deadlines %}
+        <article class="deadline-row deadline-overdue">
+          <h3><a href="{% url 'deadlines_panel:deadline_detail' deadline.pk %}">{{ deadline.title }}</a></h3>
+          <p>پرونده: <a href="{% url 'cases_panel:case_detail' deadline.case_id %}">{{ deadline.case.title }}</a></p>
+          <p>سررسید: {{ deadline.due_at|jalali_datetime }} · اولویت: {{ deadline.get_priority_display }}</p>
+          <p>این مهلت گذشته و هنوز انجام نشده است.</p>
+        </article>
+      {% empty %}
+        <p class="muted">مهلت عقب‌افتاده‌ای وجود ندارد.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section aria-labelledby="today-title">
+    <h2 id="today-title">مهلت‌های باقی‌ماندهٔ امروز</h2>
+    <div class="deadline-list">
+      {% for deadline in today_deadlines %}
+        <article class="deadline-row">
+          <h3><a href="{% url 'deadlines_panel:deadline_detail' deadline.pk %}">{{ deadline.title }}</a></h3>
+          <p>پرونده: <a href="{% url 'cases_panel:case_detail' deadline.case_id %}">{{ deadline.case.title }}</a></p>
+          <p>سررسید: {{ deadline.due_at|jalali_datetime }} · اولویت: {{ deadline.get_priority_display }}</p>
+        </article>
+      {% empty %}
+        <p class="muted">برای ادامهٔ امروز مهلتی ثبت نشده است.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section aria-labelledby="upcoming-title">
+    <h2 id="upcoming-title">هفت روز آینده</h2>
+    <div class="deadline-list">
+      {% for deadline in upcoming_deadlines %}
+        <article class="deadline-row">
+          <h3><a href="{% url 'deadlines_panel:deadline_detail' deadline.pk %}">{{ deadline.title }}</a></h3>
+          <p>پرونده: <a href="{% url 'cases_panel:case_detail' deadline.case_id %}">{{ deadline.case.title }}</a></p>
+          <p>سررسید: {{ deadline.due_at|jalali_datetime }} · اولویت: {{ deadline.get_priority_display }}</p>
+        </article>
+      {% empty %}
+        <p class="muted">در هفت روز آینده مهلتی ثبت نشده است.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section aria-labelledby="recent-cases-title">
+    <h2 id="recent-cases-title">پرونده‌های اخیر</h2>
+    <div class="deadline-list">
+      {% for case in recent_cases %}
+        <article class="deadline-row">
+          <h3><a href="{% url 'cases_panel:case_detail' case.pk %}">{{ case.title }}</a></h3>
+          <p>{{ case.client_profile.full_name }} · {{ case.case_type.label }} · {{ case.get_status_display }}</p>
+        </article>
+      {% empty %}
+        <p class="muted">پرونده‌ای برای نمایش وجود ندارد.</p>
+      {% endfor %}
+    </div>
+  </section>
+{% endblock %}

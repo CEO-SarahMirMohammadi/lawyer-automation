@@ -1,0 +1,23 @@
+{% extends "accounts/_base.html" %}
+{% block title %}پرونده‌ها{% endblock %}
+{% block content %}
+  <h1>پرونده‌ها</h1>
+  <p class="intro">پرونده‌های این دفتر و فهرست‌های مدیریت‌شده.</p>
+  <div class="actions">
+    <a class="button" href="{% url 'cases_panel:case_create' %}">پروندهٔ جدید</a>
+    <a class="button secondary" href="{% url 'cases_panel:case_lists' %}">مدیریت فهرست‌ها</a>
+  </div>
+  {% if cases %}
+    <div class="case-list">
+      {% for case in cases %}
+        <article class="case-card">
+          <h2><a href="{% url 'cases_panel:case_detail' case.pk %}">{{ case.title }}</a></h2>
+          <p>{{ case.client_profile.full_name }} · {{ case.case_type.label }} · {{ case.get_status_display }}</p>
+          <p class="muted">مرحله: {{ case.stage.label }} · شماره: {{ case.case_number|default:"—" }}</p>
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="muted">پرونده‌ای ثبت نشده است.</p>
+  {% endif %}
+{% endblock %}

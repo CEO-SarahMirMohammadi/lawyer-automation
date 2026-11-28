@@ -1,0 +1,19 @@
+{% extends "accounts/_base.html" %}
+{% block title %}{% if is_create %}ثبت مهلت{% else %}ویرایش مهلت{% endif %}{% endblock %}
+{% block content %}
+  <p><a href="{% if is_create %}{% url 'deadlines_panel:deadline_list' %}{% else %}{% url 'deadlines_panel:deadline_detail' deadline.pk %}{% endif %}">بازگشت</a></p>
+  <h1>{% if is_create %}ثبت مهلت{% else %}ویرایش مهلت{% endif %}</h1>
+  <p class="muted">تاریخ شمسی و ساعت بر اساس منطقهٔ زمانی تنظیم‌شدهٔ دفتر ثبت می‌شوند. تعیین مهلت قانونی با وکیل است.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="field">
+        {{ field.label_tag }}
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <div class="actions"><button type="submit">ذخیره</button></div>
+  </form>
+{% endblock %}

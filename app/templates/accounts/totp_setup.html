@@ -1,0 +1,17 @@
+{% extends "accounts/_base.html" %}
+{% block title %}راه‌اندازی تأیید دومرحله‌ای{% endblock %}
+{% block content %}
+  <h1>راه‌اندازی تأیید دومرحله‌ای</h1>
+  <p class="intro">این راز را در برنامهٔ سازگار با TOTP ثبت کنید. برای اسکن، نشانی زیر را در برنامهٔ تأیید هویت وارد کنید؛ راز فقط در این صفحه نمایش داده می‌شود.</p>
+  <p class="secret"><strong>راز:</strong> {{ secret }}</p>
+  <p class="secret"><strong>نشانی ثبت:</strong> {{ provisioning_uri }}</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <div class="field">
+      {{ form.token.label_tag }}
+      {{ form.token }}
+      {{ form.token.errors }}
+    </div>
+    <div class="actions"><button type="submit">فعال‌سازی و ورود</button></div>
+  </form>
+{% endblock %}

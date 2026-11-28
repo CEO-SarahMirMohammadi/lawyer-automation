@@ -1,0 +1,15 @@
+{% extends "accounts/_base.html" %}
+{% load case_dates %}
+{% block title %}{{ case.title }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'cases_client:case_list' %}">بازگشت به پرونده‌ها</a></p>
+  <h1>{{ case.title }}</h1>
+  <dl class="case-facts">
+    <dt>نوع پرونده</dt><dd>{{ case.case_type.label }}</dd>
+    <dt>وضعیت</dt><dd>{{ case.get_status_display }}</dd>
+    <dt>تاریخ شروع</dt><dd>{{ case.opened_on|jalali_date }}</dd>
+  </dl>
+  <div class="actions">
+    <a class="button secondary" href="{% url 'archive_client:client_case_documents' case.pk %}">اسناد قابل مشاهده</a>
+  </div>
+{% endblock %}

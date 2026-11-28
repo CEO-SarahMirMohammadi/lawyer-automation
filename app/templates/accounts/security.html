@@ -1,0 +1,44 @@
+{% extends "accounts/_base.html" %}
+{% block title %}تنظیمات امنیت وکیل{% endblock %}
+{% block content %}
+  <h1>تنظیمات امنیت</h1>
+  <p class="intro">تغییر گذرواژه و بازتولید کدهای بازیابی حساب وکیل.</p>
+
+  <h2>تغییر گذرواژه</h2>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="change_password">
+    {{ password_form.non_field_errors }}
+    {% for field in password_form %}
+      <div class="field">
+        {{ field.label_tag }}
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <div class="actions"><button type="submit">تغییر گذرواژه</button></div>
+  </form>
+
+  <h2>بازتولید کدهای بازیابی</h2>
+  <p class="muted">برای این کار، گذرواژه و کد TOTP فعلی لازم است.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="regenerate_recovery_codes">
+    {{ recovery_form.non_field_errors }}
+    {% for field in recovery_form %}
+      <div class="field">
+        {{ field.label_tag }}
+        {{ field }}
+        {{ field.errors }}
+      </div>
+    {% endfor %}
+    <div class="actions"><button type="submit">بازتولید کدها</button></div>
+  </form>
+
+  <div class="actions">
+    <form class="inline-form" method="post" action="{% url 'logout' %}">
+      {% csrf_token %}
+      <button class="secondary" type="submit">خروج</button>
+    </form>
+  </div>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% load static %}
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>{% block title %}ورود امن{% endblock %} | دفتر وکالت</title>
+  <link href="https://fonts.googleapis.com" rel="preconnect">
+  <link crossorigin href="https://fonts.gstatic.com" rel="preconnect">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Nastaliq+Urdu:wght@400;500;600&amp;family=Vazirmatn:wght@300;400;500;600;700;800&amp;display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'app/tokens.css' %}">
+</head>
+<body>
+  <div class="ambient" aria-hidden="true"></div>
+  <main class="shell">
+    <p class="brand">دفتر وکالت</p>
+    {% if user.is_authenticated and user.role == "lawyer" %}
+      <nav class="private-nav" aria-label="ناوبری پنل">
+        <a href="{% url 'deadlines_panel:dashboard' %}">داشبورد</a>
+        <a href="{% url 'deadlines_panel:deadline_list' %}">مهلت‌ها</a>
+        <a href="{% url 'cases_panel:case_list' %}">پرونده‌ها</a>
+        <a href="{% url 'archive_panel:trash_list' %}">سطل اسناد</a>
+      </nav>
+    {% elif user.is_authenticated and user.role == "client" %}
+      <nav class="private-nav" aria-label="ناوبری موکل">
+        <a href="{% url 'cases_client:case_list' %}">پرونده‌های من</a>
+      </nav>
+    {% endif %}
+    {% if messages %}
+      <div class="messages" role="status">
+        {% for message in messages %}<p>{{ message }}</p>{% endfor %}
+      </div>
+    {% endif %}
+    <section class="panel">
+      {% block content %}{% endblock %}
+    </section>
+  </main>
+</body>
+</html>

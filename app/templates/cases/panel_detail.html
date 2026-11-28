@@ -1,0 +1,83 @@
+{% extends "accounts/_base.html" %}
+{% load case_dates %}
+{% block title %}{{ case.title }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'cases_panel:case_list' %}">بازگشت به پرونده‌ها</a></p>
+  <h1>{{ case.title }}</h1>
+  <p class="intro">{{ case.client_profile.full_name }} · {{ case.case_type.label }} · {{ case.get_status_display }}</p>
+  <dl class="case-facts">
+    <dt>شماره پرونده</dt><dd>{{ case.case_number|default:"—" }}</dd>
+    <dt>شعبه</dt><dd>{{ case.court_branch|default:"—" }}</dd>
+    <dt>مرحله</dt><dd>{{ case.stage.label }}</dd>
+    <dt>تاریخ شروع</dt><dd>{{ case.opened_on|jalali_date }}</dd>
+    <dt>توضیح کوتاه</dt><dd>{{ case.short_note|default:"—" }}</dd>
+  </dl>
+  <div class="actions">
+    <a class="button secondary" href="{% url 'archive_panel:case_documents' case.pk %}">اسناد پرونده</a>
+    <a class="button secondary" href="{% url 'deadlines_panel:deadline_create' %}?case_id={{ case.pk }}">ثبت مهلت</a>
+    <a class="button secondary" href="{% url 'deadlines_panel:deadline_list' %}?case_id={{ case.pk }}">مهلت‌های پرونده</a>
+  </div>
+
+  <h2>ویرایش پرونده</h2>
+  <form method="post" novalidate>
+    {% csrf_token %}<input type="hidden" name="action" value="update">
+    {{ forms.update.non_field_errors }}
+    {% for field in forms.update %}
+      <div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+    {% endfor %}
+    <div class="actions"><button type="submit">ذخیره</button></div>
+  </form>
+
+  {% if case.status != "closed" %}
+    <h2>مختومه‌کردن پرونده</h2>
+    <form method="post" novalidate>
+      {% csrf_token %}<input type="hidden" name="action" value="close">
+      {{ forms.close.non_field_errors }}
+      {% for field in forms.close %}
+        <div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+      {% endfor %}
+      <div class="actions"><button type="submit">ثبت اختتام</button></div>
+    </form>
+  {% endif %}
+
+  {% if case.status != "archived" %}
+    <form method="post">
+      {% csrf_token %}<input type="hidden" name="action" value="archive">
+      <div class="actions"><button class="secondary" type="submit">بایگانی پرونده</button></div>
+    </form>
+  {% endif %}
+
+  <h2>یادداشت داخلی وکیل</h2>
+  {% for note in notes %}
+    <article class="case-card"><p>{{ note.body|linebreaksbr }}</p><small>{{ note.created_at }}</small></article>
+  {% empty %}
+    <p class="muted">یادداشتی ثبت نشده است.</p>
+  {% endfor %}
+  <form method="post" novalidate>
+    {% csrf_token %}<input type="hidden" name="action" value="note">
+    {{ forms.note.non_field_errors }}
+    {% for field in forms.note %}
+      <div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+    {% endfor %}
+    <div class="actions"><button type="submit">ثبت یادداشت</button></div>
+  </form>
+
+  <h2>رویدادها</h2>
+  {% for event in events %}
+    <article class="case-card">
+      <h3>{{ event.title }} · {{ event.get_kind_display }}</h3>
+      <p>{{ event.event_date|jalali_date }}{% if event.event_time %} · {{ event.event_time|time:"H:i" }}{% endif %}</p>
+      {% if event.note %}<p>{{ event.note|linebreaksbr }}</p>{% endif %}
+    </article>
+  {% empty %}
+    <p class="muted">رویدادی ثبت نشده است.</p>
+  {% endfor %}
+  <form method="post" novalidate>
+    {% csrf_token %}<input type="hidden" name="action" value="event">
+    {{ forms.event.non_field_errors }}
+    {% for field in forms.event %}
+      <div class="field">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+    {% endfor %}
+    <div class="actions"><button type="submit">ثبت رویداد</button></div>
+  </form>
+{% endblock %}

@@ -4,7 +4,7 @@
 {% block content %}
   <p><a href="{% url 'cases_client:case_list' %}">بازگشت به پرونده‌ها</a></p>
   <h1>{{ case.title }}</h1>
-  <dl class="case-facts">
+  <dl class="archive-facts">
     <dt>نوع پرونده</dt><dd>{{ case.case_type.label }}</dd>
     <dt>وضعیت</dt><dd>{{ case.get_status_display }}</dd>
     <dt>تاریخ شروع</dt><dd>{{ case.opened_on|jalali_date }}</dd>

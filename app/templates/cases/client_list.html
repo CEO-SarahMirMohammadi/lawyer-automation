@@ -2,12 +2,14 @@
 {% block title %}پرونده‌های من{% endblock %}
 {% block content %}
   <h1>پرونده‌های من</h1>
-  {% for case in cases %}
-    <article class="case-card">
-      <h2><a href="{% url 'cases_client:case_detail' case.pk %}">{{ case.title }}</a></h2>
-      <p>{{ case.case_type.label }} · {{ case.get_status_display }}</p>
-    </article>
-  {% empty %}
-    <p class="muted">پرونده‌ای برای نمایش وجود ندارد.</p>
-  {% endfor %}
+  <div class="case-list">
+    {% for case in cases %}
+      <article class="case-card">
+        <h2><a href="{% url 'cases_client:case_detail' case.pk %}">{{ case.title }}</a></h2>
+        <p class="muted">{{ case.case_type.label }} · {{ case.get_status_display }}</p>
+      </article>
+    {% empty %}
+      <p class="archive-empty">پرونده‌ای برای نمایش وجود ندارد.</p>
+    {% endfor %}
+  </div>
 {% endblock %}

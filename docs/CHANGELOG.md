@@ -1,5 +1,21 @@
 # Changelog
 
+## Infrastructure Phase 1 — PostgreSQL authentication concurrency
+
+- Added transaction-scoped PostgreSQL advisory locks for per-mobile login and OTP verification, and serialized OTP request-limit admission. Lock identifiers use a secret-keyed HMAC rather than raw mobile/IP values.
+- Kept SQLite-compatible write reservations and preserved existing limits, challenge consumption, MFA, audit rows, and delivery behavior.
+- Added deterministic concurrent lockout, OTP mobile/IP/global limit, OTP replay, and transaction rollback/retry tests.
+- The focused SQLite concurrency/identity run passed 28 tests. After restoring the existing hash-locked requirements into the project virtual environment, the full identity/security suite passed all 52 tests. PostgreSQL tests were not run because no local PostgreSQL server or configured test database/connection was available; PostgreSQL command-line utilities are absent. Infrastructure Phase 1 remains BLOCKED pending PostgreSQL evidence.
+
+## Staging deployment preparation — Render + Neon
+
+- Added explicit staging settings, mandatory TLS PostgreSQL `DATABASE_URL` handling, Gunicorn, and production WhiteNoise/static manifest configuration while retaining SQLite for local development.
+- Pinned Render's runtime to Python 3.12.13 and regenerated the hash-locked dependency file.
+- Documented isolated staging secrets/database, private persistent Archive storage, manual-only migrations, and missing OTP/payment/background integrations.
+- Added focused PostgreSQL URL configuration tests.
+- Not deployed; no remote migration, commit, or push was performed. PostgreSQL integration and concurrent authentication lockout behavior remain unverified, so public staging authentication is not yet approved.
+- Homepage source/assets and the historical checksum reference were not changed.
+
 ## 2026-12-09 — Homepage login navigation
 
 ### Problem

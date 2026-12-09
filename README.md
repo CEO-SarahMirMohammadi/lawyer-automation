@@ -56,6 +56,12 @@ python manage.py runserver
 
 در توسعه، OTP فقط با `DEBUG=True` در پاسخ محلی نمایش داده می‌شود. Phase 1 آداپتر پیامک production ارائه نمی‌کند؛ تا پیکربندی یک backend معتبر، ارسال OTP در production عمداً unavailable است. کلیدهای بالا فقط برای محیط محلی‌اند؛ برای production کلیدهای مستقل و پایدار را در secret file/environment امن تنظیم کنید. فایل `.env.example` نمونهٔ نام متغیرهاست و خودکار بارگذاری نمی‌شود.
 
+## آماده‌سازی staging (هنوز deploy نشده)
+
+پیکربندی اختیاری Render + Neon در شاخهٔ `deployment/staging-preparation` آماده شده است؛ این کار به معنی deploy، اجرای migration، یا تأیید آمادگی برای دادهٔ واقعی نیست. در production/staging باید `DJANGO_SETTINGS_MODULE=config.settings.staging` و `DEPLOYMENT_ENV=staging` صریح باشند؛ SQLite فقط برای local باقی می‌ماند. جزئیات build/start، نام متغیرهای محیطی، storage خصوصی پایدار، محدودیت OTP و مراحل دستی در [راهنمای Deployment](docs/DEPLOYMENT.md) است.
+
+تا زمانی که آزمون رقابتی LoginAttempt روی PostgreSQL و اعتماد امن به proxy در Render تأیید نشده، staging را برای دسترسی عمومی به ورود یا دادهٔ موکل آماده تلقی نکنید. سرویس رایگان Render فایل‌سیستم پایدار ندارد؛ برای آزمون Archive به دیسک خصوصی پایدار در طرح واجد شرایط نیاز است.
+
 ### تنظیمات امنیتی Production
 
 - برای TOTP از `TOTP_ENCRYPTION_KEYS` به‌شکل JSON نسخه‌دار، مثلاً `{"1":"<base64-key>"}` و `TOTP_ACTIVE_KEY_VERSION=1` استفاده کنید. هر کلید باید Base64 از دقیقاً ۳۲ بایت تصادفی باشد و مستقل از `DJANGO_SECRET_KEY` تولید شود؛ startup استفادهٔ مجدد از material یکسان را رد می‌کند. کلید legacy در `TOTP_ENCRYPTION_KEY` فقط به‌عنوان نسخهٔ `1` خوانده می‌شود.

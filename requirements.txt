@@ -1,6 +1,10 @@
 Django>=5.2,<5.3
 cryptography>=50,<51
+dj-database-url>=2.3,<3
+gunicorn>=23,<24
+psycopg[binary]>=3.2,<4
 pyotp>=2.9,<3
 pypdf==7.2.0
 Pillow==13.0.0
 jdatetime==6.1.1
+whitenoise>=6.9,<7

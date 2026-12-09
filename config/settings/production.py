@@ -3,6 +3,7 @@ import os
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F403
+from .database import postgres_database_from_url
 from apps.accounts.security import validate_keyring
 from apps.archive.crypto import validate_archive_keyring
 
@@ -25,6 +26,9 @@ validate_archive_keyring(
     totp_legacy_key=TOTP_ENCRYPTION_KEY,  # noqa: F405
     required=True,
 )
+DATABASES = {
+    "default": postgres_database_from_url(os.environ.get("DATABASE_URL", "")),
+}
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip()
@@ -48,6 +52,20 @@ else:
     raise ImproperlyConfigured(
         "ARCHIVE_STORAGE_ROOT must be outside the application tree."
     )
+
+MIDDLEWARE = [  # noqa: F405
+    *MIDDLEWARE[:2],  # noqa: F405
+    "whitenoise.middleware.WhiteNoiseMiddleware",
+    *MIDDLEWARE[2:],  # noqa: F405
+]
+STORAGES = {
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage",
+    },
+}
 
 SECURE_SSL_REDIRECT = True
 SESSION_COOKIE_SECURE = True

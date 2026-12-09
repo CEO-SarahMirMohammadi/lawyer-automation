@@ -6,7 +6,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.contrib.auth.hashers import check_password, make_password
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Case, DateTimeField, F, Q, Value, When
 from django.utils import timezone
 from django.utils.module_loading import import_string
@@ -65,18 +65,45 @@ def _reset_failed_login_attempts(mobile):
     ).delete()
 
 
+def _auth_lock_id(scope, identity):
+    message = f"lawyer-auto:auth-lock\0{scope}\0{identity}".encode("utf-8")
+    digest = hmac.new(
+        settings.SECRET_KEY.encode("utf-8"),
+        message,
+        hashlib.sha256,
+    ).digest()
+    return int.from_bytes(digest[:8], byteorder="big", signed=True)
+
+
+def _acquire_auth_locks(*lock_specs):
+    if not connection.in_atomic_block:
+        raise RuntimeError("Authentication locks require an active transaction.")
+    if connection.vendor == "sqlite":
+        return
+    if connection.vendor != "postgresql":
+        raise RuntimeError("Authentication locks require SQLite or PostgreSQL.")
+
+    lock_ids = sorted(
+        {_auth_lock_id(scope, identity) for scope, identity in lock_specs}
+    )
+    with connection.cursor() as cursor:
+        for lock_id in lock_ids:
+            cursor.execute("SELECT pg_advisory_xact_lock(%s::bigint)", [lock_id])
+
+
 def _record_successful_login(mobile):
     normalized = normalize_mobile(mobile)
     with transaction.atomic():
+        _acquire_auth_locks(("login", normalized))
         _reset_failed_login_attempts(normalized)
         LoginAttempt.objects.create(mobile=normalized, succeeded=True)
 
 
 def run_login_attempt(mobile, verify, *, reset_on_success=True):
     normalized = normalize_mobile(mobile)
-    now = timezone.now()
     with transaction.atomic():
-        # The initial write serializes the lock check and verification on SQLite.
+        _acquire_auth_locks(("login", normalized))
+        now = timezone.now()
         attempt = LoginAttempt.objects.create(
             mobile=normalized,
             succeeded=True,
@@ -121,14 +148,17 @@ def _hash_requester_ip(requester_ip):
 
 def request_client_otp(mobile, now=None, *, requester_ip="unknown"):
     normalized = normalize_mobile(mobile)
+    supplied_now = now
     now = now or timezone.now()
     backend = _delivery_backend()
     ip_hash = _hash_requester_ip(requester_ip)
 
-    window_start = now - RATE_WINDOW
-    OTPRequestAttempt.objects.filter(created_at__lt=window_start).delete()
-
     with transaction.atomic():
+        _acquire_auth_locks(("otp-global", ""), ("login", normalized))
+        if supplied_now is None:
+            now = timezone.now()
+        window_start = now - RATE_WINDOW
+        OTPRequestAttempt.objects.filter(created_at__lt=window_start).delete()
         OTPRequestAttempt.objects.create(ip_hash=ip_hash)
 
         if is_login_locked(normalized, now):
@@ -233,9 +263,25 @@ def authenticate_client_otp(
     now=None,
 ):
     normalized = normalize_mobile(mobile)
+    supplied_now = now
     now = now or timezone.now()
+    with transaction.atomic():
+        _acquire_auth_locks(("login", normalized))
+        if supplied_now is None:
+            now = timezone.now()
+        reservation = None
+        if connection.vendor == "sqlite":
+            reservation = LoginAttempt.objects.create(
+                mobile=normalized,
+                succeeded=True,
+            )
+        try:
+            verified = _verify_and_consume_challenge(normalized, code, now)
+        finally:
+            if reservation is not None:
+                reservation.delete()
 
-    if not _verify_and_consume_challenge(normalized, code, now):
+    if not verified:
         return None
 
     user = User.objects.filter(mobile=normalized).first()

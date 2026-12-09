@@ -718,29 +718,16 @@ class AtomicCredentialConsumptionTests(TransactionTestCase):
         mobile = "09121234611"
         code = request_client_otp(mobile, requester_ip="198.51.100.21")
         barrier = Barrier(2)
-        from apps.accounts import services
-
-        real_check = services.check_password
-
-        def synchronized_check(raw_password, encoded, *args, **kwargs):
-            if raw_password == code:
-                barrier.wait(timeout=10)
-            return real_check(raw_password, encoded, *args, **kwargs)
 
         def verify():
+            barrier.wait(timeout=10)
             return authenticate_client_otp(
                 mobile,
                 code,
                 full_name="موکل آزمایشی",
             )
 
-        with (
-            patch(
-                "apps.accounts.services.check_password",
-                side_effect=synchronized_check,
-            ),
-            ThreadPoolExecutor(max_workers=2) as executor,
-        ):
+        with ThreadPoolExecutor(max_workers=2) as executor:
             futures = [
                 executor.submit(self._run_in_worker_connection, verify)
                 for _ in range(2)
@@ -751,7 +738,10 @@ class AtomicCredentialConsumptionTests(TransactionTestCase):
         self.assertEqual(User.objects.filter(mobile=mobile).count(), 1)
 
     def test_concurrent_otp_requests_cannot_exceed_ip_limit(self):
+        barrier = Barrier(2)
+
         def request(mobile):
+            barrier.wait(timeout=10)
             try:
                 return request_client_otp(
                     mobile,
@@ -776,6 +766,64 @@ class AtomicCredentialConsumptionTests(TransactionTestCase):
         self.assertEqual(sum(result is not None for result in results), 1)
         self.assertEqual(OTPChallenge.objects.count(), 1)
 
+    def test_concurrent_otp_requests_cannot_exceed_global_limit(self):
+        barrier = Barrier(2)
+
+        with patch("apps.accounts.services.OTP_GLOBAL_REQUEST_LIMIT", 3):
+            request_client_otp("09121234620", requester_ip="198.51.100.30")
+            request_client_otp("09121234621", requester_ip="198.51.100.31")
+
+            def request(mobile, requester_ip):
+                barrier.wait(timeout=10)
+                try:
+                    return request_client_otp(mobile, requester_ip=requester_ip)
+                except RateLimitExceeded:
+                    return None
+
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                futures = [
+                    executor.submit(
+                        self._run_in_worker_connection,
+                        lambda mobile=mobile, ip=ip: request(mobile, ip),
+                    )
+                    for mobile, ip in (
+                        ("09121234622", "198.51.100.32"),
+                        ("09121234623", "198.51.100.33"),
+                    )
+                ]
+                results = [future.result(timeout=20) for future in futures]
+
+        self.assertEqual(sum(result is not None for result in results), 1)
+        self.assertEqual(OTPChallenge.objects.count(), 3)
+
+    def test_concurrent_otp_requests_cannot_exceed_mobile_limit(self):
+        mobile = "09121234624"
+        barrier = Barrier(2)
+
+        with patch("apps.accounts.services.OTP_REQUEST_LIMIT", 3):
+            request_client_otp(mobile, requester_ip="198.51.100.34")
+            request_client_otp(mobile, requester_ip="198.51.100.35")
+
+            def request(requester_ip):
+                barrier.wait(timeout=10)
+                try:
+                    return request_client_otp(mobile, requester_ip=requester_ip)
+                except RateLimitExceeded:
+                    return None
+
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                futures = [
+                    executor.submit(
+                        self._run_in_worker_connection,
+                        lambda ip=ip: request(ip),
+                    )
+                    for ip in ("198.51.100.36", "198.51.100.37")
+                ]
+                results = [future.result(timeout=20) for future in futures]
+
+        self.assertEqual(sum(result is not None for result in results), 1)
+        self.assertEqual(OTPChallenge.objects.filter(mobile=mobile).count(), 3)
+
     def test_concurrent_failed_login_attempts_stop_at_the_lockout_limit(self):
         worker_count = LOGIN_FAILURE_LIMIT + 3
         barrier = Barrier(worker_count)
@@ -798,4 +846,135 @@ class AtomicCredentialConsumptionTests(TransactionTestCase):
                 succeeded=False,
             ).count(),
             LOGIN_FAILURE_LIMIT,
+        )
+
+    def test_concurrent_login_attempts_at_lockout_threshold_allow_only_one(self):
+        for _ in range(LOGIN_FAILURE_LIMIT - 1):
+            LoginAttempt.objects.create(
+                mobile=self.user.mobile,
+                succeeded=False,
+            )
+        barrier = Barrier(3)
+
+        def attempt():
+            barrier.wait(timeout=10)
+            return run_login_attempt(self.user.mobile, lambda: False)
+
+        with ThreadPoolExecutor(max_workers=3) as executor:
+            futures = [
+                executor.submit(self._run_in_worker_connection, attempt)
+                for _ in range(3)
+            ]
+            results = [future.result(timeout=30) for future in futures]
+
+        self.assertEqual(sum(allowed for allowed, _ in results), 1)
+        self.assertEqual(
+            LoginAttempt.objects.filter(
+                mobile=self.user.mobile,
+                succeeded=False,
+            ).count(),
+            LOGIN_FAILURE_LIMIT,
+        )
+
+    def test_login_verification_error_rolls_back_reservation_and_can_retry(self):
+        def fail_verification():
+            raise RuntimeError("verification failed")
+
+        with self.assertRaisesRegex(RuntimeError, "verification failed"):
+            run_login_attempt(self.user.mobile, fail_verification)
+
+        self.assertFalse(LoginAttempt.objects.filter(mobile=self.user.mobile).exists())
+        self.assertEqual(
+            run_login_attempt(self.user.mobile, lambda: False),
+            (True, False),
+        )
+
+    def test_concurrent_otp_failures_cannot_cross_the_login_lockout_boundary(self):
+        mobile = "09121234625"
+        request_client_otp(mobile, requester_ip="198.51.100.38")
+        request_client_otp(mobile, requester_ip="198.51.100.39")
+        LoginAttempt.objects.bulk_create(
+            [
+                LoginAttempt(mobile=mobile, succeeded=False)
+                for _ in range(LOGIN_FAILURE_LIMIT - 1)
+            ]
+        )
+        barrier = Barrier(2)
+
+        def attempt():
+            barrier.wait(timeout=10)
+            return authenticate_client_otp(
+                mobile,
+                "invalid-code",
+                full_name="موکل آزمایشی",
+            )
+
+        with (
+            patch("apps.accounts.services.check_password", return_value=False),
+            ThreadPoolExecutor(max_workers=2) as executor,
+        ):
+            futures = [
+                executor.submit(self._run_in_worker_connection, attempt)
+                for _ in range(2)
+            ]
+            results = [future.result(timeout=30) for future in futures]
+
+        self.assertEqual(results, [None, None])
+        self.assertEqual(
+            LoginAttempt.objects.filter(
+                mobile=mobile,
+                succeeded=False,
+            ).count(),
+            LOGIN_FAILURE_LIMIT,
+        )
+
+    def test_otp_failure_transaction_rolls_back_and_can_retry(self):
+        mobile = "09121234626"
+        request_client_otp(mobile, requester_ip="198.51.100.40")
+        challenge = OTPChallenge.objects.get(mobile=mobile)
+        real_create = LoginAttempt.objects.create
+
+        def fail_failure_record(*args, **kwargs):
+            if kwargs.get("succeeded") is False:
+                raise RuntimeError("failure record unavailable")
+            return real_create(*args, **kwargs)
+
+        with (
+            patch(
+                "apps.accounts.services.LoginAttempt.objects.create",
+                side_effect=fail_failure_record,
+            ),
+            self.assertRaisesRegex(RuntimeError, "failure record unavailable"),
+        ):
+            authenticate_client_otp(
+                mobile,
+                "invalid-code",
+                full_name="موکل آزمایشی",
+            )
+
+        challenge.refresh_from_db()
+        self.assertEqual(challenge.attempts, 0)
+        self.assertIsNone(challenge.consumed_at)
+        self.assertFalse(
+            LoginAttempt.objects.filter(
+                mobile=mobile,
+                succeeded=False,
+            ).exists()
+        )
+
+        self.assertIsNone(
+            authenticate_client_otp(
+                mobile,
+                "invalid-code",
+                full_name="موکل آزمایشی",
+            )
+        )
+        challenge.refresh_from_db()
+        self.assertEqual(challenge.attempts, 1)
+        self.assertEqual(
+            LoginAttempt.objects.filter(
+                mobile=mobile,
+                succeeded=False,
+            ).count(),
+            1,
         )

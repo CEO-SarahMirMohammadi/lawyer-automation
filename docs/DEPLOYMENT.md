@@ -1,4 +1,72 @@
-# Phase 1–3 deployment: backup, restore and rollback
+# Temporary Render + Neon staging preparation
+
+This configuration is prepared for an isolated, temporary staging environment only. It has not been deployed, and no remote database migration has been run. Keep the existing per-lawyer isolation rule: use a dedicated staging service, Neon database/branch, Archive disk, and disposable keyrings; never copy production client data or reuse local/production secrets.
+
+## Render service
+
+- Runtime: Python `3.12.13`, pinned by `.python-version`.
+- Settings: set `DJANGO_SETTINGS_MODULE=config.settings.staging` and `DEPLOYMENT_ENV=staging`. `manage.py`, WSGI, and ASGI preserve an explicitly supplied settings module; their local default remains `config.settings.local`.
+- Build command: `python -m pip install --require-hashes -r requirements.lock.txt && python manage.py collectstatic --noinput`
+- Start command: `python -m gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120`
+- `collectstatic` and the start command do not run migrations. Do not add migrations to either command or an automatic release step.
+- WhiteNoise is inserted directly after Django `SecurityMiddleware`; production uses compressed manifest static storage under `STATIC_ROOT`. Archive ciphertext and private upload staging are not Django static or public media.
+- Render injects `PORT`. Configure these environment-variable names in the service; set values only in its secret/environment configuration, never in Git:
+  `DJANGO_SETTINGS_MODULE`, `DEPLOYMENT_ENV`, `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `DATABASE_URL`, `TOTP_ENCRYPTION_KEYS`, `TOTP_ACTIVE_KEY_VERSION`, `ARCHIVE_ENCRYPTION_KEYS`, `ARCHIVE_ACTIVE_KEY_VERSION`, `ARCHIVE_STORAGE_ROOT`, `DJANGO_TRUST_PROXY_HEADERS`, `OTP_TRUSTED_PROXY_IPS`, `SITE_TIME_ZONE`, `PORT`.
+- Create independent disposable Django, TOTP, and Archive keys. Production settings do not generate or log keys. Keep keyrings versioned and separate; ensure staging keys are not reused in local or production environments.
+- `DJANGO_ALLOWED_HOSTS` must list the actual staging hostname; `CSRF_TRUSTED_ORIGINS` must contain only the matching HTTPS origin. HTTPS redirect, secure cookies, and one-year HSTS remain enabled.
+- Forwarded headers are stripped unless the immediate peer is trusted. Do not enable `DJANGO_TRUST_PROXY_HEADERS` until the actual Render proxy address ranges have been obtained and verified, then configure the narrowest valid `OTP_TRUSTED_PROXY_IPS` allowlist. Do not trust arbitrary forwarded headers to avoid a redirect loop.
+- A Render persistent disk is required for Archive. Attach it at `/var/data` (paid service required) and set `ARCHIVE_STORAGE_ROOT` to a private subdirectory such as `/var/data/archive`. Keep it outside `STATIC_ROOT`, the source tree, and every public web alias. The free web service cannot attach a persistent disk and loses local filesystem changes on restart, deploy, or idle spin-down; it is not suitable for Archive persistence.
+- Do not use the free web service for real client data. Use synthetic records and non-sensitive sample files only. A persistent volume is not itself a backup.
+
+## Neon PostgreSQL and migrations
+
+Create a separate Neon project/database or isolated branch for staging, in a region close to the Render service. Configure `DATABASE_URL` with the Neon PostgreSQL pooled connection URL, TLS enabled (`sslmode=require` or stronger), and keep the credential only in Render's environment configuration. The application rejects missing, non-PostgreSQL, or TLS-disabled URLs; it never falls back to SQLite in production/staging. Connection health checks and disabled server-side cursors are configured for pooled connections.
+
+The local database remains SQLite with its existing WAL, foreign-key, busy-timeout, and FTS5 behavior. ORM models and migrations use Django-compatible fields, but a local PostgreSQL server was not available for integration testing. In addition, `apps.accounts.services.run_login_attempt` relies on SQLite's single-writer serialization for its lockout reservation. Do not expose authentication on a PostgreSQL-backed public staging service until its concurrent lockout/rate-limit behavior is separately reviewed and tested; this preparation does not change authentication code.
+
+No migration has been run against Neon. Before any approved staging migration, verify the target is the isolated staging database, take a recoverable database backup, and review irreversible migration protections. Run migrations manually only after explicit authorization. Never migrate automatically from the build/start command. Rollback must restore the matching database, complete Archive ciphertext tree, and corresponding keyrings as a set; do not mix backup generations or downgrade the protected Archive/TOTP migrations.
+
+## Authentication and integrations in staging
+
+### PostgreSQL authentication concurrency — current status
+
+The preceding PostgreSQL lockout note records the pre-Phase-1 state and is superseded by this update. Authentication services now use transaction-scoped PostgreSQL advisory locks for per-mobile login/OTP checks and the installation-wide OTP request limit; SQLite retains write-reservation behavior. The focused SQLite concurrency/identity run passed 28 tests, and the full identity/security suite passed all 52 tests after restoring the existing hash-locked dependencies into the project virtual environment. No local PostgreSQL server or configured test database/connection was available; PostgreSQL command-line utilities are absent, so PostgreSQL-backed public authentication remains blocked.
+
+No real SMS or email provider, payment processor, scheduled task runner, or background-job service is added. With no configured OTP delivery backend, client OTP delivery is unavailable outside local debug mode; do not expose OTPs or recovery codes to public users or logs. Staging can check public pages and non-delivery UI, but cannot claim end-to-end client OTP or payment integration.
+
+## Local verification
+
+Use Python 3.12 and a disposable local environment. Set `DJANGO_SETTINGS_MODULE=config.settings.local` and disposable local keys before running local commands. Verify the hash-locked install, checks, migrations dry-run, focused tests, and static collection. For production-mode checks and WhiteNoise manifest collection, use the staging settings with disposable values and a disposable private Archive path; these checks do not require or authorize a remote database connection.
+
+```powershell
+python -m pip install --require-hashes -r requirements.lock.txt
+python manage.py check
+python manage.py makemigrations --check --dry-run
+python manage.py test app.tests.test_foundation app.tests.test_deployment_settings
+python manage.py test apps.accounts.tests.test_identity apps.accounts.tests.test_security_controls
+python manage.py test apps.archive
+python manage.py collectstatic --noinput
+```
+
+With `DJANGO_SETTINGS_MODULE=config.settings.staging`, `DEPLOYMENT_ENV=staging`, and disposable environment values set, also run:
+
+```powershell
+python manage.py check
+python manage.py check --deploy
+python manage.py collectstatic --noinput
+```
+
+Do not run `migrate` against Neon as part of this preparation. PostgreSQL integration testing requires a disposable local PostgreSQL instance; if unavailable, record compatibility as unverified.
+
+For PostgreSQL authentication verification, use a disposable local PostgreSQL server and a direct connection URL that permits Django's test runner to create and remove its test database. Set `DJANGO_SETTINGS_MODULE=config.settings.staging`, `DEPLOYMENT_ENV=staging`, and all required disposable settings/key values from `.env.example`; do not point this command at Neon or another live database:
+
+```powershell
+python manage.py test apps.accounts.tests.test_security_controls.AtomicCredentialConsumptionTests apps.accounts.tests.test_identity -v 2
+```
+
+The six-phase infrastructure roadmap and phase gates are recorded in `docs/ROADMAP.md`. Phase 1 remains blocked until the PostgreSQL concurrency command and authentication/security regression suite pass on the required backends.
+
+## Existing application backup, restore and rollback procedures
 
 ## Secret separation
 

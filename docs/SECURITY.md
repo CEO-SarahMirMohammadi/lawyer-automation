@@ -2,11 +2,19 @@
 
 Client case files are confidential. This is a minimum specification; do not claim a control is implemented until tested.
 
+## Temporary staging boundary
+
+Render + Neon support is configuration-only preparation; no service has been deployed and PostgreSQL integration is not yet verified. Keep staging isolated with its own disposable Django/TOTP/Archive keys, database, and private persistent Archive volume. Never use client data or local/production key material in staging. Render's free web service has ephemeral local storage and cannot host persistent Archive ciphertext; use synthetic samples only until a persistent private disk is attached and restore procedures are tested.
+
+Phase 1 now uses transaction-scoped PostgreSQL advisory locks for per-mobile login and OTP verification, and a shared lock for the installation-wide OTP request limit. Lock IDs are derived from a secret-keyed HMAC, not raw mobile/IP values. SQLite retains write-reservation behavior for local compatibility. Deterministic concurrency tests currently pass on SQLite only; do not treat PostgreSQL-backed public authentication as safe until they pass on PostgreSQL.
+
+At Render, trust forwarded headers only after verifying the immediate proxy peer ranges and listing them in `OTP_TRUSTED_PROXY_IPS`; `DJANGO_TRUST_PROXY_HEADERS` must not bypass `TrustedProxyHeadersMiddleware`. Keep HTTPS redirect, secure cookies, CSRF origin restrictions, explicit hosts, and HSTS enabled. Do not place `DATABASE_URL` or key material in source, build logs, command arguments, or application diagnostics.
+
 ## Identity and sessions
 
 - Client OTP: six digits, short expiry, one-time use, hashed at rest, bounded attempts/rate, generic responses.
 - Lawyer: strong password + mandatory TOTP 2FA and recovery codes.
-- Lawyer password/factor attempts and the Django Admin login use the same `LoginAttempt` lockout policy. On SQLite, the login attempt row is written before checking the failure window, serializing concurrent checks with SQLite's single-writer behavior.
+- Lawyer password/factor attempts and the Django Admin login use the same `LoginAttempt` lockout policy. PostgreSQL uses a transaction-scoped lock keyed by a secret-keyed digest of the normalized mobile; SQLite creates a temporary write reservation before checking the failure window.
 - Secure, HttpOnly, SameSite cookies; HTTPS; CSRF on state-changing forms; session expiry/revocation.
 - Role and object ownership checked in application services for every read/write/download.
 - In local `DEBUG=True`, an OTP may be shown in the local response for development only. Production requires an explicitly configured delivery backend; no SMS provider is included or claimed in Phase 1.
@@ -16,8 +24,8 @@ Client case files are confidential. This is a minimum specification; do not clai
 - Migration `accounts.0004_prevent_totp_security_state_downgrade` is intentionally irreversible. Do not downgrade the schema or remove the `last_accepted_timestep`/`key_version` state. To roll back application code, restore the paired database and keyring backup from before deployment; see `docs/DEPLOYMENT.md`.
 - TOTP acceptance stores the last accepted time-step and advances it with a conditional database update. A time-step must be newer than the stored one; the ±1 validation window does not permit replay. Recovery codes and OTP challenges are consumed with conditional updates that require an unused row and verify the affected-row count.
 - OTP requests are throttled in a 15-minute window by mobile (3), source IP (10), and installation-wide total (100). Source IP hashes are keyed with the application secret; expired IP throttle records are pruned. Forwarded addresses are trusted only when the immediate peer is in `OTP_TRUSTED_PROXY_IPS`; without an explicit allowlist, the request peer is used and forwarded headers are stripped.
-- Failed lawyer/Admin authentication is capped at five failures in the 15-minute window. A write reservation is made before checking the window; this relies on the selected SQLite single-writer deployment.
-- A completed authentication clears prior failed-login rows for that mobile before it records success. Password-only Admin/lawyer authentication does not clear failures; successful MFA (or verified client OTP) does. This is performed inside the SQLite write transaction used for lockout enforcement.
+- Failed lawyer/Admin authentication is capped at five failures in the 15-minute window. Reservation and failure updates are transactional. PostgreSQL serializes by mobile; OTP failure recording takes the same lock so it cannot race the aggregate threshold.
+- A completed authentication clears prior failed-login rows for that mobile before it records success. Password-only Admin/lawyer authentication does not clear failures; successful MFA (or verified client OTP) does. PostgreSQL success resets take the same per-mobile lock; SQLite continues to serialize writes.
 - Account authentication data belongs to `accounts.User`; client names/contact email belong only to `clients.ClientProfile`. A pre-registration mobile is temporary and cleared after OTP-verified linking.
 - Clients application services accept an Accounts-issued `ActiveClientIdentity`, not a caller-supplied user ID. Accounts issues this context only for an active client, and Clients revalidates the account status, role and mobile before profile operations.
 

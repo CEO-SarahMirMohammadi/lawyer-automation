@@ -51,6 +51,12 @@ The local implementation gates for Phases 0–3 were verified on Python 3.12.13.
 - **Phase 2 — PASS:** case, access-control, Archive integrity/versioning and upload tests pass. Upload remains enabled without a dedicated sandbox. Validation is intentionally lightweight and does not guarantee detection of every encrypted or malformed PDF; DOCX content is not extracted or parsed.
 - **Phase 3 — PASS:** deadline CRUD/status, Jalali/timezone, authorization, dashboard counts and date-boundary tests pass. Browser checks on synthetic data verified create/edit/status changes, status filtering and the empty state; dashboard, case list and Archive document list showed no horizontal overflow at mobile and desktop viewport sizes.
 
+## Staging deployment preparation status
+
+Render + Neon configuration has been prepared on `deployment/staging-preparation`; no deployment or remote migration has occurred. This operational preparation does not change phase completion or the SQLite-first product architecture. PostgreSQL integration is unverified, and public authentication must remain blocked until the SQLite-dependent login-attempt serialization behavior is reviewed and tested on PostgreSQL. A verified Render proxy allowlist and persistent private Archive disk are also required before deployment.
+
+Phase 1 implementation update: the preceding note describes the pre-Phase-1 authentication code; PostgreSQL advisory locks now coordinate login and OTP checks. The focused SQLite concurrency/identity run passed 28 tests. After restoring the existing hash-locked dependencies into the project virtual environment, the full identity/security suite passed all 52 tests. PostgreSQL concurrency tests remain unrun because no local PostgreSQL server or configured test database/connection is available; PostgreSQL command-line utilities are absent.
+
 Verification commands and results:
 
 - `manage.py test -v 1` — 126 tests, `OK` (historical verification result).
@@ -106,3 +112,135 @@ Feature flag off by default, human approval, similarity and SEO.
 Deployment, TLS, systemd, backups, restore drill, monitoring, security review.
 
 **Gate:** release checklist signed off.
+
+## Six-phase infrastructure roadmap — temporary staging track
+
+This infrastructure track is separate from the product phases above. Its Phase 1 is PostgreSQL authentication concurrency, not the completed product Phase 1 (Identity/Accounts). Future infrastructure phases require explicit user authorization; deployment does not approve public production use.
+
+### Phase 1 — PostgreSQL Authentication Concurrency
+
+**Scope:**
+
+- Fix concurrent Login and OTP handling in PostgreSQL.
+- Prevent rate-limit bypass.
+- Prevent duplicate OTP consumption.
+
+**Dependencies:** None.
+
+**Acceptance criteria:**
+
+- Successful deterministic PostgreSQL concurrency tests.
+- No authentication security regression.
+
+**Current status:** BLOCKED. PostgreSQL advisory-lock handling and deterministic concurrency tests have been implemented. The focused SQLite concurrency/identity run passed 28 tests; the full identity/security suite passed all 52 tests after restoring the existing hash-locked dependencies into the project virtual environment. PostgreSQL concurrency tests have not run because no local PostgreSQL server or configured test database/connection is available; PostgreSQL command-line utilities are absent.
+
+**Evidence required for verification:** Run the deterministic concurrency tests against a disposable local PostgreSQL database; run existing identity/security regression tests and Django checks; record actual passing output. SQLite results alone do not verify this phase.
+
+### Phase 2 — Archive Version Concurrency
+
+**Scope:**
+
+- Fix concurrent creation of archive versions.
+- Prevent duplicate or conflicting version numbers.
+- Preserve immutable previous versions and audit behavior.
+
+**Dependencies:** Phase 1 VERIFIED.
+
+**Acceptance criteria:**
+
+- Concurrent uploads to the same document do not create version collisions.
+- PostgreSQL concurrency tests pass.
+
+**Current status:** NOT_STARTED.
+
+**Evidence required for verification:** Deterministic PostgreSQL tests that issue concurrent uploads to the same document and verify unique sequence numbers, immutable previous content, correct current-version selection, and audit records.
+
+### Phase 3 — Cloudflare R2 Integration
+
+**Scope:**
+
+- Implement private Cloudflare R2 storage through its S3-compatible API.
+- Separate temporary local plaintext staging from persistent encrypted archive objects.
+- Preserve application-side encryption.
+- Preserve existing Archive key management, versioning, access control, and audit contracts.
+- Handle retries, interrupted writes, and reconciliation.
+
+**Dependencies:** Phases 1 and 2 VERIFIED.
+
+**Acceptance criteria:**
+
+- Successful real R2 upload and download tests.
+- Successful decryption and integrity verification.
+- No public object access.
+- Temporary and persistent storage are correctly separated.
+
+**Current status:** NOT_STARTED.
+
+**Evidence required for verification:** Real integration tests against an isolated private R2 bucket using synthetic files, including authenticated download/decryption, access denial, interrupted writes, retries, and reconciliation; verify no public object route or URL is used.
+
+### Phase 4 — Independent Backup, Export and Restore
+
+**Scope:**
+
+- Export PostgreSQL database data.
+- Export all required archive objects.
+- Export and protect the corresponding encryption key material.
+- Implement independent restoration of database, objects, and keys.
+- Document and test restoration in a separate environment.
+
+**Dependencies:** Phase 3 VERIFIED.
+
+**Acceptance criteria:**
+
+- Successful independent restore.
+- All required archive versions can be decrypted after restoration.
+- Database metadata, objects, and key material remain consistent.
+
+**Current status:** NOT_STARTED.
+
+**Evidence required for verification:** Restore the database, complete object set, and matching protected keys into a separate environment; authenticate and decrypt every required archive version and verify metadata/object consistency.
+
+### Phase 5 — Integrated Staging Verification
+
+**Scope:**
+
+- Run integrated Django, PostgreSQL, and R2 tests.
+- Verify authentication, OTP, archive, permissions, audit, trash, restore, and backup.
+- Verify HTTPS, CSRF, secure cookies, proxy trust, and operational behavior.
+- Verify resource usage and free-tier limits.
+
+**Dependencies:** Phases 1–4 VERIFIED.
+
+**Acceptance criteria:**
+
+- All required security and operational tests pass.
+- No unresolved Critical or High issue remains.
+- Independent backup and restoration are verified.
+
+**Current status:** NOT_STARTED.
+
+**Evidence required for verification:** Recorded integrated test results, deployment-security checks, measured resource/quota behavior, and the independently verified restore evidence from Phase 4.
+
+### Phase 6 — Render Deployment and Final Approval
+
+**Scope:**
+
+- Deploy Django to Render.
+- Connect Neon PostgreSQL.
+- Connect Cloudflare R2.
+- Configure environment variables, Gunicorn, static files, and health checks.
+- Run migrations and real staging smoke tests.
+- Verify archive operations in the deployed environment.
+
+**Dependencies:** Phase 5 VERIFIED.
+
+**Acceptance criteria:**
+
+- Render application operates correctly.
+- Neon and R2 connections work.
+- Online staging tests pass.
+- Final deployment evidence is documented.
+
+**Current status:** NOT_STARTED.
+
+**Evidence required for verification:** Approved deployment record, successful online staging smoke/integration tests, and documented archive operations. Deployment does not constitute approval for public production use; production release requires separate user authorization.

@@ -114,7 +114,6 @@ database_path = Path(
 )
 if not database_path.is_absolute():
     database_path = BASE_DIR / database_path
-database_path.parent.mkdir(parents=True, exist_ok=True)
 
 SQLITE_BUSY_TIMEOUT_MS = int(os.environ.get("SQLITE_BUSY_TIMEOUT_MS", "20000"))
 if SQLITE_BUSY_TIMEOUT_MS <= 0:

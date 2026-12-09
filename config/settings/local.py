@@ -1,8 +1,14 @@
 import os
+from pathlib import Path
 
 from .base import *  # noqa: F403
 from apps.accounts.security import validate_keyring
 from apps.archive.crypto import validate_archive_keyring
+
+Path(DATABASES["default"]["NAME"]).parent.mkdir(  # noqa: F405
+    parents=True,
+    exist_ok=True,
+)
 
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = [

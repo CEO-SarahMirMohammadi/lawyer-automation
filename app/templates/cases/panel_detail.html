@@ -5,7 +5,7 @@
   <p><a href="{% url 'cases_panel:case_list' %}">بازگشت به پرونده‌ها</a></p>
   <h1>{{ case.title }}</h1>
   <p class="intro">{{ case.client_profile.full_name }} · {{ case.case_type.label }} · {{ case.get_status_display }}</p>
-  <dl class="case-facts">
+  <dl class="archive-facts">
     <dt>شماره پرونده</dt><dd>{{ case.case_number|default:"—" }}</dd>
     <dt>شعبه</dt><dd>{{ case.court_branch|default:"—" }}</dd>
     <dt>مرحله</dt><dd>{{ case.stage.label }}</dd>

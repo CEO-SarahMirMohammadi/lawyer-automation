@@ -21,10 +21,16 @@
         <a href="{% url 'deadlines_panel:deadline_list' %}">مهلت‌ها</a>
         <a href="{% url 'cases_panel:case_list' %}">پرونده‌ها</a>
         <a href="{% url 'archive_panel:trash_list' %}">سطل اسناد</a>
+        <a href="{% url 'security_settings' %}">امنیت</a>
+        <a href="{% url 'homepage' %}">صفحه اصلی</a>
+        <form class="inline-form" method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">خروج</button></form>
       </nav>
     {% elif user.is_authenticated and user.role == "client" %}
       <nav class="private-nav" aria-label="ناوبری موکل">
         <a href="{% url 'cases_client:case_list' %}">پرونده‌های من</a>
+        <a href="{% url 'client_profile' %}">پروفایل</a>
+        <a href="{% url 'homepage' %}">صفحه اصلی</a>
+        <form class="inline-form" method="post" action="{% url 'logout' %}">{% csrf_token %}<button type="submit">خروج</button></form>
       </nav>
     {% endif %}
     {% if messages %}

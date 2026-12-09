@@ -1,12 +1,9 @@
-from django.conf import settings
 from django.http import HttpResponse
+from django.shortcuts import render
 
 
 def homepage(request):
-    homepage_path = (
-        settings.BASE_DIR / "app" / "templates" / "public" / "index.html"
-    )
-    return HttpResponse(homepage_path.read_bytes(), content_type="text/html")
+    return render(request, "public/index.html")
 
 
 def healthz(request):

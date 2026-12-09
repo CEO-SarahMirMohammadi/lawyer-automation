@@ -16,6 +16,8 @@ Build only skeletons needed; no business module logic.
 
 **Gate:** app boots, homepage returns 200, health endpoint returns 200, migrations pass, tests pass, and homepage visual identity and responsive behavior are preserved. Homepage byte-for-byte equality and its previous SHA-256 checksum are no longer active acceptance requirements.
 
+**Homepage login navigation — 2026-12-09:** Completed within the ADR-019 homepage-integration scope. The homepage is now rendered by Django, the desktop/mobile client login links and lawyer footer link use named URL reversing, and the VS Code development path runs Django on `127.0.0.1:8000`. This does not change authentication, MFA, authorization, ownership, database, or Phase 4 features.
+
 ## Phase 1 — identity and access
 
 User/roles, OTP dev backend, lawyer 2FA, client profile, permissions.

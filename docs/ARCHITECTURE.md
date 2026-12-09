@@ -92,6 +92,8 @@ Use durable tables for jobs/outbox. Workers claim one job atomically, mark lease
 ## UI and design
 
 - `app/templates/public/index.html` is served at `/` and may receive only the limited modifications authorized by ADR-019 to integrate existing functionality implemented through Phase 3.
+- `/` is rendered by `app.views.homepage` with Django's `render(request, "public/index.html")`; it must not be served as raw bytes or opened via `file://`.
+- Homepage internal login links use `{% url 'client_login' %}` and `{% url 'lawyer_login' %}`. These resolve to `/Account/Login` and `/Account/LawyerLogin`.
 - Preserve its existing visual identity, color palette, Persian typography, layout, section structure, imagery, SVG assets, animations, spacing and responsive behavior.
 - Use minimal, theme-consistent navigation links and calls to action. Internal application links must use Django named URL reversing and must resolve to verified existing routes.
 - Do not invent routes, advertise unavailable services, introduce new features, or perform an unrelated redesign under this authorization.

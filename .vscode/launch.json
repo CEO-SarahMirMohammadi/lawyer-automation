@@ -1,0 +1,31 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Django: local server",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "django",
+      "cwd": "${workspaceFolder}",
+      "args": [
+        "runserver",
+        "127.0.0.1:8000",
+        "--noreload"
+      ],
+      "env": {
+        "DJANGO_SETTINGS_MODULE": "config.settings.local",
+        "DJANGO_DEBUG": "1",
+        "DJANGO_SECRET_KEY": "${input:djangoSecretKey}"
+      },
+      "justMyCode": true
+    }
+  ],
+  "inputs": [
+    {
+      "id": "djangoSecretKey",
+      "type": "promptString",
+      "description": "Temporary local DJANGO_SECRET_KEY",
+      "password": true
+    }
+  ]
+}

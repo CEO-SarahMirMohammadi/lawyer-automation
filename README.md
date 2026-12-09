@@ -18,6 +18,8 @@ The supplied homepage at `app/templates/public/index.html` may be modified for l
 
 ## اجرای محلی
 
+صفحهٔ اصلی و ورودها از Django سرو می‌شوند. فایل [app/templates/public/index.html](app/templates/public/index.html) را با Live Server یا مسیر `file://` باز نکنید؛ تگ‌های template در آن حالت پردازش نمی‌شوند.
+
 PowerShell را در ریشه‌ی repository باز کنید و یک مقدار محرمانه‌ی محلی را در environment قرار دهید؛ مقدار واقعی را در repository ذخیره نکنید:
 
 ```powershell
@@ -43,6 +45,14 @@ python manage.py migrate
 python manage.py create_lawyer
 python manage.py runserver
 ```
+
+سپس به آدرس‌های زیر بروید:
+
+- صفحهٔ عمومی: `http://127.0.0.1:8000/`
+- ورود موکل: `http://127.0.0.1:8000/Account/Login`
+- ورود وکیل: `http://127.0.0.1:8000/Account/LawyerLogin`
+
+از VS Code می‌توان با configuration `Django: local server` سرور را اجرا کرد؛ این configuration کلید محرمانه را به‌صورت ورودی غیرقابل‌نمایش درخواست می‌کند و آن را در فایل repository ذخیره نمی‌کند.
 
 در توسعه، OTP فقط با `DEBUG=True` در پاسخ محلی نمایش داده می‌شود. Phase 1 آداپتر پیامک production ارائه نمی‌کند؛ تا پیکربندی یک backend معتبر، ارسال OTP در production عمداً unavailable است. کلیدهای بالا فقط برای محیط محلی‌اند؛ برای production کلیدهای مستقل و پایدار را در secret file/environment امن تنظیم کنید. فایل `.env.example` نمونهٔ نام متغیرهاست و خودکار بارگذاری نمی‌شود.
 

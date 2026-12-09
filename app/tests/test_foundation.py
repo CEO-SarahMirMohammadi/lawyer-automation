@@ -2,6 +2,8 @@ from django.db import connection
 from django.test import SimpleTestCase, TestCase
 from django.urls import resolve, reverse
 
+from apps.accounts.views import client_login, lawyer_login
+
 
 class HomepageTests(SimpleTestCase):
     def test_homepage_uses_public_template(self):
@@ -9,15 +11,33 @@ class HomepageTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "public/index.html")
+        self.assertNotContains(response, "{%")
 
     def test_homepage_login_links_use_named_routes(self):
         response = self.client.get("/")
 
-        for route_name in ("client_login", "lawyer_login"):
+        expected_views = {
+            "client_login": client_login,
+            "lawyer_login": lawyer_login,
+        }
+
+        for route_name, expected_view in expected_views.items():
             with self.subTest(route_name=route_name):
                 url = reverse(route_name)
-                self.assertEqual(resolve(url).view_name, route_name)
-                self.assertContains(response, f'href="{url}"')
+                match = resolve(url)
+                self.assertEqual(match.view_name, route_name)
+                self.assertIs(match.func, expected_view)
+
+        client_url = reverse("client_login")
+        lawyer_url = reverse("lawyer_login")
+        self.assertContains(response, f'href="{client_url}"', count=2)
+        self.assertContains(response, f'href="{lawyer_url}"', count=1)
+
+    def test_login_pages_resolve_and_return_http_200(self):
+        for route_name in ("client_login", "lawyer_login"):
+            with self.subTest(route_name=route_name):
+                response = self.client.get(reverse(route_name))
+                self.assertEqual(response.status_code, 200)
 
 
 class FoundationTests(TestCase):
